@@ -63,12 +63,12 @@ sample sheet + BAM/CRAM + reference + canonical loci
                          v
                 containerised fail-fast preflight
                          |
-   +---------------------+---------------------+---------------------+
-   |                     |                     |                     |
- TRGT                  LongTR                ATaRVa               STRdust
- (HiFi)              (HiFi/ONT)            (HiFi/ONT)           (HiFi/ONT)
-   |                     |                     |                     |
-   +---- native VCFs, logs, and tool versions are retained ----------+
+   +---------------------+---------------------------+
+   |                     |                           |
+ TRGT        LongTR / ATaRVa / STRdust / STRkit   Medaka Tandem
+ (HiFi)                (HiFi/ONT)                    (ONT)
+   |                     |                           |
+   +--------- native VCFs, logs, and tool versions --+
                          |
                          v
               caller-specific loss-aware normalisation
@@ -79,12 +79,14 @@ sample sheet + BAM/CRAM + reference + canonical loci
 
 ## Supported genotypers <a name="supported-genotypers"></a>
 
-| Caller | Pinned version | Platforms | Default container | Native catalog | Key requirement |
+| Caller | Pinned version | Platforms | Runtime image | Native catalog | Key requirement |
 |---|---:|---|---|---|---|
 | [TRGT](https://github.com/PacificBiosciences/trgt) | 5.1.0 | HiFi | <code>local/strpadre-trgt:5.1.0</code> | structured BED (<code>ID;MOTIFS;STRUC</code>) | Locally built from a separately authorised PacBio binary |
 | [LongTR](https://github.com/gymrek-lab/LongTR) | 1.2 | HiFi, ONT | <code>daleannear/strpadre:longtr-1.2-r1</code> | 1-based-start BED, motif, optional name | Coordinate-sorted/indexed BAM/CRAM with valid read-group metadata |
 | [ATaRVa](https://github.com/SowpatiLab/ATaRVa) | 0.7.1 | HiFi, ONT | <code>daleannear/strpadre:atarva-0.7.1-r1</code> | sorted bgzip+tabix BED | Coordinate-sorted BAM/CRAM; MD/CS or <code>=/X</code> CIGAR is preferred |
 | [STRdust](https://github.com/wdecoster/STRdust) | 0.20.0 | HiFi, ONT | <code>daleannear/strpadre:strdust-0.20.0-r1</code> | standard BED | BAM/CRAM plus reference; choose the unphased policy explicitly |
+| [Medaka Tandem](https://github.com/nanoporetech/medaka/tree/v2.2.2/medaka/tandem) | 2.2.2 | ONT | `daleannear/strpadre:medaka-2.2.2-r1` | three-column BED | Indexed BAM/CRAM, sample sex and a matching ONT consensus model |
+| [STRkit](https://github.com/davidlougheed/strkit) | 0.25.0 | HiFi, ONT | `daleannear/strpadre:strkit-0.25.0-r1` | BED with locus ID and motif | Indexed BAM/CRAM and matching reference |
 
 The caller configuration files in [configs/](configs) define the image, catalog,
 platform support, resource request, and safe caller options. Exact source revisions
@@ -121,20 +123,53 @@ git clone https://github.com/DaleAnnear/STRpadre.git
 cd STRpadre
 ~~~
 
-### 2. Obtain the standard runtime images
+### 2. Obtain the runtime images
 
-LongTR, ATaRVa, STRdust, and the normaliser/consensus image are published on
-[Docker Hub](https://hub.docker.com/r/daleannear/strpadre). Docker pulls them
-automatically on the first run, or you can fetch them ahead of time:
+The workflow needs the normaliser image and one image for each caller you select.
+Run the following commands from the repository root.
+
+#### Use published images
+
+Add the entries you need to your `params.yml`. With `-profile docker`, Nextflow
+uses these image names and Docker pulls any missing images on first use.
+Available tags and platforms are listed on [Docker Hub](https://hub.docker.com/r/daleannear/strpadre/tags).
+
+~~~yaml
+normalizer_container: daleannear/strpadre:normalizer-1.0.0-r1
+longtr_container: daleannear/strpadre:longtr-1.2-r1
+atarva_container: daleannear/strpadre:atarva-0.7.1-r1
+strdust_container: daleannear/strpadre:strdust-0.20.0-r1
+strkit_container: daleannear/strpadre:strkit-0.25.0-r1
+medaka_container: daleannear/strpadre:medaka-2.2.2-r1
+~~~
+
+You can also prefetch individual images with `docker pull`.
 
 ~~~bash
 docker pull daleannear/strpadre:normalizer-1.0.0-r1
-docker pull daleannear/strpadre:longtr-1.2-r1
-docker pull daleannear/strpadre:atarva-0.7.1-r1
-docker pull daleannear/strpadre:strdust-0.20.0-r1
 ~~~
 
-These are the default runtime images in <code>nextflow.config</code>. The caller YAML files retain image metadata for validation and provenance; use the matching <code>*_container</code> parameter to override a runtime image.
+#### Build images locally
+
+Pass `--local` and the image names to the build script. This example builds
+the normaliser and LongTR for a single-caller run.
+
+~~~bash
+bash containers/build.sh --local normalizer longtr
+~~~
+
+To build the full set, use `all`, then run the smoke tests.
+
+~~~bash
+bash containers/build.sh --local all
+bash containers/smoke_test.sh
+~~~
+
+The script skips TRGT unless its authorised binary is present. Follow step 3
+if you plan to use it. For local builds, use the image defaults in
+`nextflow.config` and omit the Docker Hub overrides above. If you override a
+caller image, set `container` in its `configs/<caller>.yml` to the same tag so
+`command.json` records the image you ran.
 
 ### 3. Build TRGT locally when you need it
 
@@ -164,11 +199,8 @@ exact required path and build:
 mkdir -p containers/vendor
 install -m 0555 /path/to/authorised/trgt-5.1.0 containers/vendor/trgt-5.1.0
 
-# Builds the local TRGT image and refreshes the other local build images.
-bash containers/build.sh
-
-# Confirms that every locally built image starts and reports a version.
-bash containers/smoke_test.sh
+bash containers/build.sh trgt
+docker run --rm local/strpadre-trgt:5.1.0 trgt --version
 ~~~
 
 [containers/Dockerfile.trgt](containers/Dockerfile.trgt) copies this file into the
@@ -216,7 +248,7 @@ HTT	chr4	3074876	3074966	0-based-half-open	GRCh38	CAG		HTT	HTT	HTT	chr4:3074877-
 Read [docs/locus-manifest.md](docs/locus-manifest.md) before creating a manifest.
 It is an identity and mapping layer, not a substitute for a caller's native catalog.
 
-For simple loci, STRpadre can generate LongTR, ATaRVa, and STRdust catalogs and a
+For simple loci, STRpadre can generate LongTR, ATaRVa, STRdust, and STRkit catalogs and a
 limited simple-repeat TRGT catalog:
 
 ~~~bash

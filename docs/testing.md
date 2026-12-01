@@ -27,6 +27,20 @@ real normalizer plus consensus test over public synthetic VCF fixtures:
 bash tests/test_docker_integration.sh
 ```
 
+To verify STRkit genotyping on both synthetic BAM and CRAM reads, run:
+
+```bash
+bash containers/build.sh strkit
+bash tests/test_strkit_docker.sh
+```
+
+The Medaka Tandem integration runs its polishing model on indexed synthetic ONT BAM and CRAM alignments and checks the normalized genotypes.
+
+```bash
+bash containers/build.sh medaka
+bash tests/test_medaka_docker.sh
+```
+
 Caller executable smoke tests require images built under their license conditions:
 
 ```bash

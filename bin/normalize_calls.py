@@ -118,6 +118,16 @@ def native_coordinates(caller: str, record: VcfRecord) -> tuple[int, int, str | 
         return int(info_text(record, "START")) - 1, int(info_text(record, "END")), None if record.record_id == MISSING else record.record_id, info_text(record, "MOTIF").split(",")[0]
     if caller == "atarva":
         return int(info_text(record, "START")), int(info_text(record, "END")), info_text(record, "ID"), info_text(record, "MOTIF")
+    if caller == "medaka":
+        start = record.pos - 1
+        return start, start + len(record.ref), None, None
+    if caller == "strkit":
+        return (
+            int(info_text(record, "BED_START")),
+            int(info_text(record, "BED_END")),
+            record.record_id,
+            info_text(record, "MOTIF"),
+        )
     if caller == "strdust":
         return record.pos - 1, int(info_text(record, "END")), None, None
     raise ParserError(f"Unknown caller {caller}")
@@ -194,6 +204,30 @@ def sequences(record: VcfRecord, caller: str) -> tuple[str, str]:
     return pair(output)
 
 
+def strkit_sequences(record: VcfRecord) -> tuple[tuple[str, str], tuple[str, str]]:
+    """ANCL is indexed by REF/ALT, whereas MC and AD are in call order."""
+    alleles = [record.ref, *record.alt]
+    anchors = values(record.format.get("ANCL", MISSING))
+    seqs, lengths = [], []
+    for gt in genotype_indices(record):
+        if gt == MISSING:
+            seqs.append(MISSING)
+            lengths.append(MISSING)
+            continue
+        try:
+            index = int(gt)
+            allele = alleles[index]
+            anchor = int(anchors[index])
+        except (ValueError, IndexError) as exc:
+            raise ParserError(f"Invalid STRkit GT/ANCL at {record.chrom}:{record.pos}") from exc
+        if index < 0 or anchor < 0 or anchor > len(allele):
+            raise ParserError(f"Invalid STRkit allele anchor at {record.chrom}:{record.pos}")
+        repeat = "" if allele == "*" else allele[anchor:]
+        seqs.append(repeat or MISSING)
+        lengths.append(str(len(repeat)))
+    return pair(seqs), pair(lengths)
+
+
 def copy_numbers_from_length(lengths: tuple[str, str], motif: str) -> tuple[str, str]:
     answer = []
     for length in lengths:
@@ -216,7 +250,10 @@ def parse_record(caller: str, record: VcfRecord, locus: dict[str, str], sample_i
     if any(item == MISSING for item in genotype_indices(record)):
         status = "filtered_call" if filtered else "valid_no_call"
     motif = locus["primary_motif"]
-    sequence1, sequence2 = sequences(record, caller)
+    if caller == "strkit":
+        (sequence1, sequence2), lengths = strkit_sequences(record)
+    else:
+        sequence1, sequence2 = sequences(record, caller)
     quality = MISSING
     phase_set = record.format.get("PS", MISSING)
     haplotypes = "phased" if "|" in gt else "unphased"
@@ -241,6 +278,39 @@ def parse_record(caller: str, record: VcfRecord, locus: dict[str, str], sample_i
         lengths = pair(number_values(record.format.get("AL", MISSING)))
         copies = pair(number_values(record.format.get("CN", MISSING)))
         supports = pair(number_values(record.format.get("SD", MISSING)))
+    elif caller == "medaka":
+        # Replacement-style REF/ALT span the catalog interval without a padding base.
+        alleles = [sequence1, sequence2]
+        depths = number_values(record.format.get("SD", MISSING))
+        native_records = info_text(record, "rec").split(",")
+        if len(native_records) == 1 and native_records[0].endswith("_ploidy1"):
+            # Medaka encodes a single haploid consensus in a two-slot GT (e.g. ./1).
+            called = [seq for seq in alleles if seq != MISSING]
+            if len(called) == 1:
+                alleles = list(pair(called))
+                status = "filtered_call" if filtered else "valid_call"
+        elif len(depths) == 1:
+            if alleles[0] == MISSING:
+                depths = [MISSING, *depths]
+            elif alleles[1] != MISSING:
+                # A single pooled depth for two alleles has no per-haplotype assignment.
+                depths = []
+        repeat_sequences = []
+        repeat_lengths = []
+        for allele in alleles:
+            if re.fullmatch(r"[ACGTNacgtn]+", allele):
+                repeat_sequences.append(allele)
+                repeat_lengths.append(str(len(allele)))
+            else:
+                repeat_sequences.append(MISSING)
+                repeat_lengths.append("0" if allele == "<DEL>" else MISSING)
+        sequence1, sequence2 = pair(repeat_sequences)
+        lengths = pair(repeat_lengths)
+        supports = pair(depths)
+        copies = (MISSING, MISSING)
+    elif caller == "strkit":
+        copies = pair(number_values(record.format.get("MC", MISSING)))
+        supports = pair(number_values(record.format.get("AD", MISSING)))
     else:
         lengths = pair(number_values(record.format.get("FRB", MISSING)))
         copies = copy_numbers_from_length(lengths, motif)
@@ -260,7 +330,9 @@ def parse_record(caller: str, record: VcfRecord, locus: dict[str, str], sample_i
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--caller", choices=["trgt", "longtr", "atarva", "strdust"], required=True)
+    parser.add_argument(
+        "--caller", choices=["trgt", "longtr", "atarva", "strdust", "strkit", "medaka"], required=True
+    )
     parser.add_argument("--sample-id", required=True)
     parser.add_argument("--platform", choices=["hifi", "ont"], required=True)
     parser.add_argument("--vcf", type=Path, required=True)
@@ -275,7 +347,20 @@ def main() -> int:
     args = parse_args()
     try:
         loci, _ = load_manifest(args.locus_manifest)
-        parsed = [parse_record(args.caller, record, map_locus(args.caller, record, loci), args.sample_id, args.platform, args.source_vcf) for record in iter_vcf(args.vcf, args.sample_id)]
+        records = iter_vcf(args.vcf, args.sample_id)
+        if args.caller == "strkit":
+            records = (record for record in records if info_text(record, "VT") != "snv")
+        parsed = [
+            parse_record(
+                args.caller,
+                record,
+                map_locus(args.caller, record, loci),
+                args.sample_id,
+                args.platform,
+                args.source_vcf,
+            )
+            for record in records
+        ]
         if len({row["canonical_locus_id"] for row in parsed}) != len(parsed):
             raise ParserError("More than one native VCF record mapped to a canonical locus")
         with gzip.open(args.output, "wt", newline="") as handle:
