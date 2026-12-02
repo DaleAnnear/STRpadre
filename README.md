@@ -130,8 +130,9 @@ Run the following commands from the repository root.
 
 #### Use published images
 
-Add the entries you need to your `params.yml`. With `-profile docker`, Nextflow
-uses these image names and Docker pulls any missing images on first use.
+The following Docker Hub images are the defaults in `nextflow.config`; no
+`params.yml` overrides are needed. With `-profile docker`, Docker pulls any
+missing images on first use. TRGT requires a local build as described in step 3.
 Available tags and platforms are listed on [Docker Hub](https://hub.docker.com/r/daleannear/strpadre/tags).
 
 ~~~yaml
@@ -166,8 +167,9 @@ bash containers/smoke_test.sh
 ~~~
 
 The script skips TRGT unless its authorised binary is present. Follow step 3
-if you plan to use it. For local builds, use the image defaults in
-`nextflow.config` and omit the Docker Hub overrides above. If you override a
+if you plan to use it. For local builds, set the relevant `*_container` entries
+in `params.yml` to the `local/strpadre-<caller>:<version>` tags built by the script
+(for example, `strkit_container: local/strpadre-strkit:0.25.0`). If you override a
 caller image, set `container` in its `configs/<caller>.yml` to the same tag so
 `command.json` records the image you ran.
 
