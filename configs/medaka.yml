@@ -1,6 +1,6 @@
 schema_version: "1.0"
 caller: medaka
-container: local/strpadre-medaka:2.2.2
+container: daleannear/strpadre:medaka-2.2.2-r1
 tool_version: "2.2.2"
 platforms: [ont]
 threads: 2
