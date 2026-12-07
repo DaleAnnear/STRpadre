@@ -36,7 +36,7 @@ def normalizeCallers(value) {
     return names
 }
 
-workflow {
+workflow STRpadre {
     callers = normalizeCallers(params.callers)
     required = ['samplesheet', 'reference', 'reference_fai', 'locus_manifest']
     required.each { key -> if (!params[key]) error "--${key.replace('_','-')} is required" }
@@ -145,4 +145,8 @@ workflow {
         .mix(NORMALIZE_MEDAKA.out.calls)
     consensusAssets = Channel.of(tuple(manifest, sampleSheet, consensusConfig, callers.join(',')))
     CONSENSUS(normalized.map { sample_id, platform, normalized_file -> normalized_file }.collect(), consensusAssets)
+}
+
+workflow {
+    STRpadre()
 }
