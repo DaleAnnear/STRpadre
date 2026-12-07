@@ -14,7 +14,7 @@ process NORMALIZE_STRDUST {
 
     script:
     """
-    python3 ${projectDir}/bin/normalize_calls.py --caller strdust --sample-id '${sample_id}' --platform '${platform}' \\
+    normalize_calls.py --caller strdust --sample-id '${sample_id}' --platform '${platform}' \\
       --vcf '${native_dir}/calls.vcf.gz' --locus-manifest '${manifest}' \\
       --source-vcf 'raw/strdust/${sample_id}/calls.vcf.gz' --output '${sample_id}.strdust.normalized.tsv.gz' \\
       --versions '${sample_id}.strdust.normalize.versions.yml'

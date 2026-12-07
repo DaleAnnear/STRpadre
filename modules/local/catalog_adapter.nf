@@ -13,7 +13,7 @@ process CATALOG_ADAPTER {
 
     script:
     """
-    python3 ${projectDir}/bin/catalog_adapter.py \\
+    catalog_adapter.py \\
       --locus-manifest '${manifest}' \\
       --reference-fai '${reference_fai}' \\
       --callers '${callers}' \\

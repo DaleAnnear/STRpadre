@@ -20,7 +20,7 @@ process VALIDATE_INPUTS {
 
     script:
     """
-    python3 ${projectDir}/bin/validate_inputs.py \\
+    validate_inputs.py \\
       --samplesheet '${samplesheet}' --reference '${reference}' --reference-fai '${reference_fai}' \\
       --locus-manifest '${manifest}' --callers '${callers}' \\
       --trgt-config '${trgt_config}' --trgt-catalog '${trgt_catalog}' \\

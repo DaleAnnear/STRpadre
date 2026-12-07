@@ -14,7 +14,7 @@ process NORMALIZE_LONGTR {
 
     script:
     """
-    python3 ${projectDir}/bin/normalize_calls.py --caller longtr --sample-id '${sample_id}' --platform '${platform}' \\
+    normalize_calls.py --caller longtr --sample-id '${sample_id}' --platform '${platform}' \\
       --vcf '${native_dir}/calls.vcf.gz' --locus-manifest '${manifest}' \\
       --source-vcf 'raw/longtr/${sample_id}/calls.vcf.gz' --output '${sample_id}.longtr.normalized.tsv.gz' \\
       --versions '${sample_id}.longtr.normalize.versions.yml'

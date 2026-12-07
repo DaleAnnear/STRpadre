@@ -14,7 +14,7 @@ process NORMALIZE_ATARVA {
 
     script:
     """
-    python3 ${projectDir}/bin/normalize_calls.py --caller atarva --sample-id '${sample_id}' --platform '${platform}' \\
+    normalize_calls.py --caller atarva --sample-id '${sample_id}' --platform '${platform}' \\
       --vcf '${native_dir}/calls.vcf.gz' --locus-manifest '${manifest}' \\
       --source-vcf 'raw/atarva/${sample_id}/calls.vcf.gz' --output '${sample_id}.atarva.normalized.tsv.gz' \\
       --versions '${sample_id}.atarva.normalize.versions.yml'

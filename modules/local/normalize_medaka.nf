@@ -14,7 +14,7 @@ process NORMALIZE_MEDAKA {
 
     script:
     """
-    python3 ${projectDir}/bin/normalize_calls.py --caller medaka --sample-id '${sample_id}' --platform '${platform}' \\
+    normalize_calls.py --caller medaka --sample-id '${sample_id}' --platform '${platform}' \\
       --vcf '${native_dir}/calls.vcf.gz' --locus-manifest '${manifest}' \\
       --source-vcf 'raw/medaka/${sample_id}.medaka.native/calls.vcf.gz' --output '${sample_id}.medaka.normalized.tsv.gz' \\
       --versions '${sample_id}.medaka.normalize.versions.yml'

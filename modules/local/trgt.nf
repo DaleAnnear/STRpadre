@@ -14,7 +14,7 @@ process TRGT {
 
     script:
     """
-    python3 ${projectDir}/bin/run_caller.py --caller trgt --sample-id '${sample_id}' --platform '${platform}' \\
+    run_caller.py --caller trgt --sample-id '${sample_id}' --platform '${platform}' \\
       --alignment '${alignment}' --alignment-index '${alignment_index}' --reference '${reference}' \\
       --catalog '${catalog}' --config '${config}' --sex '${sex}' --ploidy '${ploidy}' \\
       --output-dir '${sample_id}.trgt.native'

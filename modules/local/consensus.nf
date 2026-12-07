@@ -15,7 +15,7 @@ process CONSENSUS {
 
     script:
     """
-    python3 ${projectDir}/bin/build_consensus.py --normalized-files ${normalized_files.collect { "'${it}'" }.join(' ')} \\
+    build_consensus.py --normalized-files ${normalized_files.collect { "'${it}'" }.join(' ')} \\
       --locus-manifest '${manifest}' --samplesheet '${samplesheet}' --config '${config}' \\
       --callers '${callers}' --output-dir consensus
     bgzip -f consensus/consensus.vcf
