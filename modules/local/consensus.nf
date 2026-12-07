@@ -2,11 +2,12 @@ process CONSENSUS {
     tag 'cohort-consensus'
     label 'consensus'
     container(params.normalizer_container)
-    publishDir "${params.outdir}/consensus", mode: 'copy', overwrite: true
+    publishDir path: { "${outdir}/consensus" }, mode: 'copy', overwrite: true
 
     input:
     path normalized_files
     tuple path(manifest), path(samplesheet), path(config), val(callers)
+    val outdir
 
     output:
     path 'consensus', emit: results

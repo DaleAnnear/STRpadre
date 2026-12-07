@@ -2,10 +2,11 @@ process NORMALIZE_TRGT {
     tag "${sample_id}:normalize:trgt"
     label 'normalize'
     container(params.normalizer_container)
-    publishDir "${params.outdir}/normalized/trgt", mode: 'copy', overwrite: true
+    publishDir path: { "${outdir}/normalized/trgt" }, mode: 'copy', overwrite: true
 
     input:
     tuple val(sample_id), val(platform), path(native_dir), path(manifest)
+    val outdir
 
     output:
     tuple val(sample_id), val(platform), path("${sample_id}.trgt.normalized.tsv.gz"), emit: calls

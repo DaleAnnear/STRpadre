@@ -2,11 +2,12 @@ process STRDUST {
     tag "${sample_id}:strdust"
     label 'strdust'
     container(params.strdust_container)
-    publishDir "${params.outdir}/raw/strdust", mode: 'copy', overwrite: true
+    publishDir path: { "${outdir}/raw/strdust" }, mode: 'copy', overwrite: true
 
     input:
     tuple val(sample_id), val(platform), path(alignment), path(alignment_index), val(sex), val(ploidy),
           path(reference), path(reference_fai), path(catalog), path(config), path(validation_gate)
+    val outdir
 
     output:
     tuple val(sample_id), val(platform), path("${sample_id}.strdust.native"), emit: calls

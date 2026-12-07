@@ -2,11 +2,12 @@ process MEDAKA {
     tag "${sample_id}:medaka"
     label 'medaka'
     container(params.medaka_container)
-    publishDir "${params.outdir}/raw/medaka", mode: 'copy', overwrite: true
+    publishDir path: { "${outdir}/raw/medaka" }, mode: 'copy', overwrite: true
 
     input:
     tuple val(sample_id), val(platform), path(alignment), path(alignment_index), val(sex), val(ploidy),
           path(reference), path(reference_fai), path(catalog), path(config), path(validation_gate)
+    val outdir
 
     output:
     tuple val(sample_id), val(platform), path("${sample_id}.medaka.native"), emit: calls

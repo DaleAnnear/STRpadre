@@ -2,11 +2,12 @@ process ATARVA {
     tag "${sample_id}:atarva"
     label 'atarva'
     container(params.atarva_container)
-    publishDir "${params.outdir}/raw/atarva", mode: 'copy', overwrite: true
+    publishDir path: { "${outdir}/raw/atarva" }, mode: 'copy', overwrite: true
 
     input:
     tuple val(sample_id), val(platform), path(alignment), path(alignment_index), val(sex), val(ploidy),
           path(reference), path(reference_fai), path(catalog), path(catalog_index), path(config), path(validation_gate)
+    val outdir
 
     output:
     tuple val(sample_id), val(platform), path("${sample_id}.atarva.native"), emit: calls

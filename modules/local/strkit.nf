@@ -2,11 +2,12 @@ process STRKIT {
     tag "${sample_id}:strkit"
     label 'strkit'
     container(params.strkit_container)
-    publishDir "${params.outdir}/raw/strkit", mode: 'copy', overwrite: true
+    publishDir path: { "${outdir}/raw/strkit" }, mode: 'copy', overwrite: true
 
     input:
     tuple val(sample_id), val(platform), path(alignment), path(alignment_index), val(sex), val(ploidy),
           path(reference), path(reference_fai), path(catalog), path(config), path(validation_gate)
+    val outdir
 
     output:
     tuple val(sample_id), val(platform), path("${sample_id}.strkit.native"), emit: calls

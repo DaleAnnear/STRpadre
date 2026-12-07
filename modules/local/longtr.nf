@@ -2,11 +2,12 @@ process LONGTR {
     tag "${sample_id}:longtr"
     label 'longtr'
     container(params.longtr_container)
-    publishDir "${params.outdir}/raw/longtr", mode: 'copy', overwrite: true
+    publishDir path: { "${outdir}/raw/longtr" }, mode: 'copy', overwrite: true
 
     input:
     tuple val(sample_id), val(platform), path(alignment), path(alignment_index), val(sex), val(ploidy),
           path(reference), path(reference_fai), path(catalog), path(config), path(validation_gate)
+    val outdir
 
     output:
     tuple val(sample_id), val(platform), path("${sample_id}.longtr.native"), emit: calls

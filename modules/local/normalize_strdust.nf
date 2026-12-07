@@ -2,10 +2,11 @@ process NORMALIZE_STRDUST {
     tag "${sample_id}:normalize:strdust"
     label 'normalize'
     container(params.normalizer_container)
-    publishDir "${params.outdir}/normalized/strdust", mode: 'copy', overwrite: true
+    publishDir path: { "${outdir}/normalized/strdust" }, mode: 'copy', overwrite: true
 
     input:
     tuple val(sample_id), val(platform), path(native_dir), path(manifest)
+    val outdir
 
     output:
     tuple val(sample_id), val(platform), path("${sample_id}.strdust.normalized.tsv.gz"), emit: calls

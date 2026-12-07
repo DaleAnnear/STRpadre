@@ -2,10 +2,11 @@ process CATALOG_ADAPTER {
     tag "canonical-catalog:${callers}"
     label 'catalog_adapter'
     container(params.normalizer_container)
-    publishDir "${params.outdir}/catalogs", mode: 'copy', overwrite: true
+    publishDir path: { "${outdir}/catalogs" }, mode: 'copy', overwrite: true
 
     input:
     tuple path(manifest), path(reference_fai), val(callers)
+    val outdir
 
     output:
     path 'catalogs', emit: catalogs

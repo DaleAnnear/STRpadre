@@ -1,6 +1,5 @@
 nextflow.enable.dsl=2
 
-
 include { VALIDATE_INPUTS } from './modules/local/validate_inputs'
 include { CATALOG_ADAPTER } from './modules/local/catalog_adapter'
 include { TRGT } from './modules/local/trgt'
@@ -37,14 +36,16 @@ def normalizeCallers(value) {
 }
 
 workflow STRpadre {
-    callers = normalizeCallers(params.callers)
-    required = ['samplesheet', 'reference', 'reference_fai', 'locus_manifest']
-    required.each { key -> if (!params[key]) error "--${key.replace('_','-')} is required" }
+    take:
+    samplesheet
+    locus_manifest
+    reference
+    reference_fai
+    callers
+    outdir
 
-    reference = file(params.reference, checkIfExists: true)
-    referenceFai = file(params.reference_fai, checkIfExists: true)
-    manifest = file(params.locus_manifest, checkIfExists: true)
-    sampleSheet = file(params.samplesheet, checkIfExists: true)
+    main:
+    referenceAssets = reference.combine(reference_fai)
     trgtConfig = file(params.trgt_config, checkIfExists: true)
     longtrConfig = file(params.longtr_config, checkIfExists: true)
     atarvaConfig = file(params.atarva_config, checkIfExists: true)
@@ -52,7 +53,8 @@ workflow STRpadre {
     strkitConfig = file(params.strkit_config, checkIfExists: true)
     medakaConfig = file(params.medaka_config, checkIfExists: true)
     consensusConfig = file(params.consensus_config, checkIfExists: true)
-    CATALOG_ADAPTER(Channel.of(tuple(manifest, referenceFai, 'trgt,longtr,atarva,strdust,strkit,medaka')))
+    CATALOG_ADAPTER(locus_manifest.combine(reference_fai)
+        .map { manifest, referenceFai -> tuple(manifest, referenceFai, 'trgt,longtr,atarva,strdust,strkit,medaka') }, outdir)
     catalogAssets = CATALOG_ADAPTER.out.catalogs.map { catalogDir ->
         tuple(
             catalogDir.resolve('trgt.bed'),
@@ -65,20 +67,21 @@ workflow STRpadre {
         )
     }
 
-    validationInput = catalogAssets.map { trgtCatalog, longtrCatalog, atarvaCatalog, atarvaCatalogIndex, strdustCatalog, strkitCatalog, medakaCatalog ->
+    validationInput = catalogAssets.combine(samplesheet).combine(referenceAssets).combine(locus_manifest)
+        .map { trgtCatalog, longtrCatalog, atarvaCatalog, atarvaCatalogIndex, strdustCatalog, strkitCatalog, medakaCatalog, sampleSheet, referencePath, referenceFai, manifest ->
         tuple(
-            sampleSheet, reference, referenceFai, manifest,
+            sampleSheet, referencePath, referenceFai, manifest,
             trgtConfig, trgtCatalog, longtrConfig, longtrCatalog,
             atarvaConfig, atarvaCatalog, atarvaCatalogIndex,
             strdustConfig, strdustCatalog, strkitConfig, strkitCatalog, medakaConfig, medakaCatalog, consensusConfig, callers.join(',')
         )
     }
-    alignmentAssets = Channel.fromPath(params.samplesheet, checkIfExists: true)
-        .splitCsv(header: true)
+    alignmentAssets = samplesheet
+        .splitCsv(header: true, quote: '"')
         .map { row -> [file(row.alignment.toString(), checkIfExists: true), file(row.alignment_index.toString(), checkIfExists: true)] }
         .flatten()
         .collect()
-    VALIDATE_INPUTS(validationInput, alignmentAssets)
+    VALIDATE_INPUTS(validationInput, alignmentAssets, outdir)
     validationGate = VALIDATE_INPUTS.out.validated
     trgtCatalog = catalogAssets.map { it[0] }
     longtrCatalog = catalogAssets.map { it[1] }
@@ -88,8 +91,8 @@ workflow STRpadre {
     strkitCatalog = catalogAssets.map { it[5] }
     medakaCatalog = catalogAssets.map { it[6] }
 
-    samples = Channel.fromPath(params.samplesheet, checkIfExists: true)
-        .splitCsv(header: true)
+    samples = samplesheet
+        .splitCsv(header: true, quote: '"')
         .map { row ->
             tuple(
                 row.sample_id.toString(), row.platform.toString().toLowerCase(),
@@ -100,42 +103,42 @@ workflow STRpadre {
         }
 
     TRGT(samples.filter { it[1] == 'hifi' && callers.contains('trgt') }
-        .combine(validationGate).combine(trgtCatalog)
-        .map { sampleId, platform, alignment, alignmentIndex, sex, ploidy, gate, catalog ->
-            tuple(sampleId, platform, alignment, alignmentIndex, sex, ploidy, reference, referenceFai, catalog, trgtConfig, gate)
-        })
+        .combine(validationGate).combine(trgtCatalog).combine(referenceAssets)
+        .map { sampleId, platform, alignment, alignmentIndex, sex, ploidy, gate, catalog, referencePath, referenceFai ->
+            tuple(sampleId, platform, alignment, alignmentIndex, sex, ploidy, referencePath, referenceFai, catalog, trgtConfig, gate)
+        }, outdir)
     LONGTR(samples.filter { it[1] in ['hifi', 'ont'] && callers.contains('longtr') }
-        .combine(validationGate).combine(longtrCatalog)
-        .map { sampleId, platform, alignment, alignmentIndex, sex, ploidy, gate, catalog ->
-            tuple(sampleId, platform, alignment, alignmentIndex, sex, ploidy, reference, referenceFai, catalog, longtrConfig, gate)
-        })
+        .combine(validationGate).combine(longtrCatalog).combine(referenceAssets)
+        .map { sampleId, platform, alignment, alignmentIndex, sex, ploidy, gate, catalog, referencePath, referenceFai ->
+            tuple(sampleId, platform, alignment, alignmentIndex, sex, ploidy, referencePath, referenceFai, catalog, longtrConfig, gate)
+        }, outdir)
     ATARVA(samples.filter { it[1] in ['hifi', 'ont'] && callers.contains('atarva') }
-        .combine(validationGate).combine(atarvaCatalog).combine(atarvaCatalogIndex)
-        .map { sampleId, platform, alignment, alignmentIndex, sex, ploidy, gate, catalog, catalogIndex ->
-            tuple(sampleId, platform, alignment, alignmentIndex, sex, ploidy, reference, referenceFai, catalog, catalogIndex, atarvaConfig, gate)
-        })
+        .combine(validationGate).combine(atarvaCatalog).combine(atarvaCatalogIndex).combine(referenceAssets)
+        .map { sampleId, platform, alignment, alignmentIndex, sex, ploidy, gate, catalog, catalogIndex, referencePath, referenceFai ->
+            tuple(sampleId, platform, alignment, alignmentIndex, sex, ploidy, referencePath, referenceFai, catalog, catalogIndex, atarvaConfig, gate)
+        }, outdir)
     STRDUST(samples.filter { it[1] in ['hifi', 'ont'] && callers.contains('strdust') }
-        .combine(validationGate).combine(strdustCatalog)
-        .map { sampleId, platform, alignment, alignmentIndex, sex, ploidy, gate, catalog ->
-            tuple(sampleId, platform, alignment, alignmentIndex, sex, ploidy, reference, referenceFai, catalog, strdustConfig, gate)
-        })
+        .combine(validationGate).combine(strdustCatalog).combine(referenceAssets)
+        .map { sampleId, platform, alignment, alignmentIndex, sex, ploidy, gate, catalog, referencePath, referenceFai ->
+            tuple(sampleId, platform, alignment, alignmentIndex, sex, ploidy, referencePath, referenceFai, catalog, strdustConfig, gate)
+        }, outdir)
     STRKIT(samples.filter { it[1] in ['hifi', 'ont'] && callers.contains('strkit') }
-        .combine(validationGate).combine(strkitCatalog)
-        .map { sampleId, platform, alignment, alignmentIndex, sex, ploidy, gate, catalog ->
-            tuple(sampleId, platform, alignment, alignmentIndex, sex, ploidy, reference, referenceFai, catalog, strkitConfig, gate)
-        })
+        .combine(validationGate).combine(strkitCatalog).combine(referenceAssets)
+        .map { sampleId, platform, alignment, alignmentIndex, sex, ploidy, gate, catalog, referencePath, referenceFai ->
+            tuple(sampleId, platform, alignment, alignmentIndex, sex, ploidy, referencePath, referenceFai, catalog, strkitConfig, gate)
+        }, outdir)
     MEDAKA(samples.filter { it[1] == 'ont' && callers.contains('medaka') }
-        .combine(validationGate).combine(medakaCatalog)
-        .map { sampleId, platform, alignment, alignmentIndex, sex, ploidy, gate, catalog ->
-            tuple(sampleId, platform, alignment, alignmentIndex, sex, ploidy, reference, referenceFai, catalog, medakaConfig, gate)
-        })
+        .combine(validationGate).combine(medakaCatalog).combine(referenceAssets)
+        .map { sampleId, platform, alignment, alignmentIndex, sex, ploidy, gate, catalog, referencePath, referenceFai ->
+            tuple(sampleId, platform, alignment, alignmentIndex, sex, ploidy, referencePath, referenceFai, catalog, medakaConfig, gate)
+        }, outdir)
 
-    NORMALIZE_TRGT(TRGT.out.calls.map { s, p, native_dir -> tuple(s, p, native_dir, manifest) })
-    NORMALIZE_LONGTR(LONGTR.out.calls.map { s, p, native_dir -> tuple(s, p, native_dir, manifest) })
-    NORMALIZE_ATARVA(ATARVA.out.calls.map { s, p, native_dir -> tuple(s, p, native_dir, manifest) })
-    NORMALIZE_STRDUST(STRDUST.out.calls.map { s, p, native_dir -> tuple(s, p, native_dir, manifest) })
-    NORMALIZE_STRKIT(STRKIT.out.calls.map { s, p, native_dir -> tuple(s, p, native_dir, manifest) })
-    NORMALIZE_MEDAKA(MEDAKA.out.calls.map { s, p, native_dir -> tuple(s, p, native_dir, manifest) })
+    NORMALIZE_TRGT(TRGT.out.calls.combine(locus_manifest), outdir)
+    NORMALIZE_LONGTR(LONGTR.out.calls.combine(locus_manifest), outdir)
+    NORMALIZE_ATARVA(ATARVA.out.calls.combine(locus_manifest), outdir)
+    NORMALIZE_STRDUST(STRDUST.out.calls.combine(locus_manifest), outdir)
+    NORMALIZE_STRKIT(STRKIT.out.calls.combine(locus_manifest), outdir)
+    NORMALIZE_MEDAKA(MEDAKA.out.calls.combine(locus_manifest), outdir)
 
     normalized = NORMALIZE_TRGT.out.calls
         .mix(NORMALIZE_LONGTR.out.calls)
@@ -143,10 +146,24 @@ workflow STRpadre {
         .mix(NORMALIZE_STRDUST.out.calls)
         .mix(NORMALIZE_STRKIT.out.calls)
         .mix(NORMALIZE_MEDAKA.out.calls)
-    consensusAssets = Channel.of(tuple(manifest, sampleSheet, consensusConfig, callers.join(',')))
-    CONSENSUS(normalized.map { sample_id, platform, normalized_file -> normalized_file }.collect(), consensusAssets)
+    consensusAssets = locus_manifest.combine(samplesheet)
+        .map { manifest, sampleSheet -> tuple(manifest, sampleSheet, consensusConfig, callers.join(',')) }
+    CONSENSUS(normalized.map { sample_id, platform, normalized_file -> normalized_file }.collect(), consensusAssets, outdir)
+
+    emit:
+    results = CONSENSUS.out.results
 }
 
 workflow {
-    STRpadre()
+    callers = normalizeCallers(params.callers)
+    required = ['samplesheet', 'reference', 'reference_fai', 'locus_manifest']
+    required.each { key -> if (!params[key]) error "--${key.replace('_','-')} is required" }
+    STRpadre(
+        Channel.fromPath(params.samplesheet, checkIfExists: true),
+        Channel.fromPath(params.locus_manifest, checkIfExists: true),
+        Channel.fromPath(params.reference, checkIfExists: true),
+        Channel.fromPath(params.reference_fai, checkIfExists: true),
+        callers,
+        params.outdir,
+    )
 }

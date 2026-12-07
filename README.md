@@ -285,6 +285,14 @@ whitespace, shell metacharacters, and caller input/output flags owned by the wor
 
 ## Running STRpadre <a name="running-strpadre"></a>
 
+To include the `STRpadre` subworkflow in another pipeline, load its configuration
+and call `STRpadre(samplesheet, locus_manifest, reference, reference_fai, outdir)`.
+The first four arguments are channels emitting one file path each; the samplesheet
+uses the CSV format above. Pass `outdir` as a directory string for all STRpadre
+outputs. The `results` output emits the consensus directory. The standalone entry
+workflow creates the file channels from the corresponding command-line parameters
+and passes `params.outdir` as the output directory.
+
 ### Run a lightweight workflow test
 
 This checks Nextflow wiring without executing the native caller tools:

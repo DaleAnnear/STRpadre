@@ -2,10 +2,11 @@ process NORMALIZE_LONGTR {
     tag "${sample_id}:normalize:longtr"
     label 'normalize'
     container(params.normalizer_container)
-    publishDir "${params.outdir}/normalized/longtr", mode: 'copy', overwrite: true
+    publishDir path: { "${outdir}/normalized/longtr" }, mode: 'copy', overwrite: true
 
     input:
     tuple val(sample_id), val(platform), path(native_dir), path(manifest)
+    val outdir
 
     output:
     tuple val(sample_id), val(platform), path("${sample_id}.longtr.normalized.tsv.gz"), emit: calls

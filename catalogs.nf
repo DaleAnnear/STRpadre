@@ -23,5 +23,5 @@ workflow {
         file(params.locus_manifest, checkIfExists: true),
         file(params.reference_fai, checkIfExists: true),
         callers.join(',')
-    )))
+    )), params.outdir)
 }
