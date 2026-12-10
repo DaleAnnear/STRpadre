@@ -2,11 +2,12 @@ process CONSENSUS {
     tag 'cohort-consensus'
     label 'consensus'
     container(params.normalizer_container)
-    publishDir "${params.outdir}/consensus", mode: 'copy', overwrite: true
+    publishDir path: { "${outdir}/consensus" }, mode: 'copy', overwrite: true
 
     input:
     path normalized_files
     tuple path(manifest), path(samplesheet), path(config), val(callers)
+    val outdir
 
     output:
     path 'consensus', emit: results
@@ -14,7 +15,7 @@ process CONSENSUS {
 
     script:
     """
-    python3 ${projectDir}/bin/build_consensus.py --normalized-files ${normalized_files.collect { "'${it}'" }.join(' ')} \\
+    build_consensus.py --normalized-files ${normalized_files.collect { "'${it}'" }.join(' ')} \\
       --locus-manifest '${manifest}' --samplesheet '${samplesheet}' --config '${config}' \\
       --callers '${callers}' --output-dir consensus
     bgzip -f consensus/consensus.vcf

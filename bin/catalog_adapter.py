@@ -18,6 +18,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from manifest_utils import exclude_shared_starts
+
 try:
     import pysam
 except ImportError:
@@ -142,6 +144,9 @@ def load_manifest(path: Path, fai: dict[str, int]) -> tuple[list[dict[str, str]]
         fail("Canonical manifest has no loci")
     if len(builds) != 1:
         fail("All manifest loci must have the same non-empty reference_build")
+    rows = exclude_shared_starts(rows)
+    if not rows:
+        fail("Canonical manifest has no loci with a unique chromosome/start")
     order = {contig: index for index, contig in enumerate(fai)}
     rows.sort(
         key=lambda row: (
@@ -279,6 +284,18 @@ def generate(
         for caller in callers:
             mappings.extend(write_catalog(caller, rows, temporary))
         write_mapping(temporary, mappings)
+        retained_ids = {row["locus_id"] for row in rows}
+        with source_manifest.open(newline="") as source, (
+            temporary / "omitted_duplicates.tsv"
+        ).open("w", newline="") as omitted:
+            reader = csv.DictReader(source, delimiter="\t")
+            writer = csv.DictWriter(
+                omitted, fieldnames=reader.fieldnames, delimiter="\t", lineterminator="\n"
+            )
+            writer.writeheader()
+            writer.writerows(
+                row for row in reader if row["locus_id"].strip() not in retained_ids
+            )
         trgt_policy = (
             "simple single-motif loci only; complex repeat_structure "
             "requires native catalog"

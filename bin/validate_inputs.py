@@ -15,6 +15,8 @@ from typing import Any, Iterable
 import jsonschema
 import yaml
 
+from manifest_utils import exclude_shared_starts
+
 try:
     import pysam
 except ImportError:  # Unit tests may exercise the schema layer without pysam.
@@ -125,6 +127,9 @@ def read_manifest(path: Path) -> tuple[dict[str, dict[str, str]], str]:
             builds.add(row["reference_build"])
     if len(builds) != 1 or not next(iter(builds), ""):
         fail("All manifest loci must share one non-empty reference_build")
+    loci = {row["locus_id"]: row for row in exclude_shared_starts(list(loci.values()))}
+    if not loci:
+        fail("Canonical manifest has no loci with a unique chromosome/start")
     return loci, next(iter(builds))
 
 

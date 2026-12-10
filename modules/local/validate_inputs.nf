@@ -2,7 +2,7 @@ process VALIDATE_INPUTS {
     tag 'preflight'
     label 'validation'
     container(params.normalizer_container)
-    publishDir "${params.outdir}/validation", mode: 'copy', overwrite: true
+    publishDir path: { "${outdir}/validation" }, mode: 'copy', overwrite: true
 
     input:
     tuple path(samplesheet), path(reference), path(reference_fai), path(manifest),
@@ -12,6 +12,7 @@ process VALIDATE_INPUTS {
           path(strkit_config, name: 'configs/strkit.yml'), path(strkit_catalog),
           path(medaka_config, name: 'configs/medaka.yml'), path(medaka_catalog), path(consensus_config), val(callers)
     path alignment_assets
+    val outdir
 
     output:
     path 'validated', emit: validated
@@ -19,7 +20,7 @@ process VALIDATE_INPUTS {
 
     script:
     """
-    python3 ${projectDir}/bin/validate_inputs.py \\
+    validate_inputs.py \\
       --samplesheet '${samplesheet}' --reference '${reference}' --reference-fai '${reference_fai}' \\
       --locus-manifest '${manifest}' --callers '${callers}' \\
       --trgt-config '${trgt_config}' --trgt-catalog '${trgt_catalog}' \\

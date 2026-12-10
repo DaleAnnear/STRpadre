@@ -7,6 +7,12 @@ are `locus_id`, `chr`, `start`, `end`, `coordinate_system`, `reference_build`, a
 `trgt_id`, `longtr_id`, `atarva_id`, and `strdust_id` columns explicitly map native
 caller identifiers.
 
+STRpadre excludes every row whose `(chr, start)` occurs more than once in the
+manifest, even when the rows have different ends or motifs. No representative is
+kept from a shared-start group. Starts are compared as integers within each
+chromosome. Catalog generation, preflight, normalization, and consensus all use
+the retained loci; an error is raised if none remain.
+
 During preflight, every selected catalog record maps by native ID plus compatible
 coordinates/motif, or by a unique coordinate/motif identity. It is never joined by
 catalog row position. The resulting `validation/locus_mapping.tsv` is the consensus

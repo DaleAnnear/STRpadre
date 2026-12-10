@@ -2,10 +2,11 @@ process NORMALIZE_LONGTR {
     tag "${sample_id}:normalize:longtr"
     label 'normalize'
     container(params.normalizer_container)
-    publishDir "${params.outdir}/normalized/longtr", mode: 'copy', overwrite: true
+    publishDir path: { "${outdir}/normalized/longtr" }, mode: 'copy', overwrite: true
 
     input:
     tuple val(sample_id), val(platform), path(native_dir), path(manifest)
+    val outdir
 
     output:
     tuple val(sample_id), val(platform), path("${sample_id}.longtr.normalized.tsv.gz"), emit: calls
@@ -13,7 +14,7 @@ process NORMALIZE_LONGTR {
 
     script:
     """
-    python3 ${projectDir}/bin/normalize_calls.py --caller longtr --sample-id '${sample_id}' --platform '${platform}' \\
+    normalize_calls.py --caller longtr --sample-id '${sample_id}' --platform '${platform}' \\
       --vcf '${native_dir}/calls.vcf.gz' --locus-manifest '${manifest}' \\
       --source-vcf 'raw/longtr/${sample_id}/calls.vcf.gz' --output '${sample_id}.longtr.normalized.tsv.gz' \\
       --versions '${sample_id}.longtr.normalize.versions.yml'

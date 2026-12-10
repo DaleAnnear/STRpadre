@@ -31,12 +31,23 @@ It also writes `catalog_locus_mapping.tsv` and `catalog_adaptation_report.json`.
 These identify every generated native locus and record the target coordinate convention;
 they are not substituted for the workflow's later preflight mapping report.
 
+`omitted_duplicates.tsv` records every manifest row excluded because its
+`(chr, start)` is shared. It preserves all source columns and values, including
+optional annotations, in their original row order. The file contains just the
+header when no rows are omitted. Each catalog build publishes its own file beside
+the generated native catalogs.
+
 ## Safety policy
 
 The adapter validates manifest columns, a single non-empty reference build, DNA motifs,
 unique native identifiers, reference-contig names, and interval bounds against the
 provided `.fai`. Output is sorted in reference-index order and created atomically: a
 failed conversion does not leave a partial catalog directory.
+
+Before generating catalogs, all rows sharing a `(chr, start)` are excluded,
+regardless of their ends or motifs. No row from such a group is kept. The same
+selection applies during preflight, normalization, and consensus, and reported
+locus counts refer to retained rows. If no loci remain, generation fails.
 
 A canonical primary motif is sufficient for a simple repeat, but cannot encode a
 complex TRGT motif set or structure. Therefore the module generates TRGT only when
