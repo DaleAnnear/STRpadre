@@ -66,7 +66,7 @@ workflow STRpadre {
             catalogDir.resolve('medaka.bed')
         )
     }
-
+    samplesheet.view()
     validationInput = catalogAssets.combine(samplesheet).combine(referenceAssets).combine(locus_manifest)
         .map { trgtCatalog, longtrCatalog, atarvaCatalog, atarvaCatalogIndex, strdustCatalog, strkitCatalog, medakaCatalog, sampleSheet, referencePath, referenceFai, manifest ->
         tuple(
