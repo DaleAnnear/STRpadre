@@ -13,6 +13,8 @@ from typing import Iterable
 
 import yaml
 
+from manifest_utils import exclude_shared_starts
+
 PARSER_SCHEMA_VERSION = "1.0.0"
 MISSING = "."
 NORMALIZED_COLUMNS = [
@@ -98,10 +100,13 @@ def load_manifest(path: Path) -> tuple[dict[str, dict[str, str]], str]:
         required = {"locus_id", "chr", "start", "end", "coordinate_system", "reference_build", "primary_motif"}
         if not reader.fieldnames or not required.issubset(reader.fieldnames):
             raise ParserError("Manifest lacks required canonical columns")
-        loci = {row["locus_id"]: {key: (value or "") for key, value in row.items()} for row in reader}
-    builds = {row["reference_build"] for row in loci.values()}
+        rows = [{key: (value or "") for key, value in row.items()} for row in reader]
+    builds = {row["reference_build"] for row in rows}
     if len(builds) != 1:
         raise ParserError("Manifest must contain exactly one reference build")
+    loci = {row["locus_id"]: row for row in exclude_shared_starts(rows)}
+    if not loci:
+        raise ParserError("Canonical manifest has no loci with a unique chromosome/start")
     return loci, next(iter(builds))
 
 

@@ -16,6 +16,8 @@ from typing import Any, Iterable
 
 import yaml
 
+from manifest_utils import exclude_shared_starts
+
 MISSING = "."
 PLATFORMS = {
     "trgt": {"hifi"},
@@ -86,13 +88,16 @@ def median(values: Iterable[float]) -> float:
 def load_manifest(path: Path) -> tuple[dict[str, dict[str, str]], str]:
     with path.open(newline="") as handle:
         reader = csv.DictReader(handle, delimiter="\t")
-        rows = {row["locus_id"]: {key: (value or "") for key, value in row.items()} for row in reader}
+        rows = [{key: (value or "") for key, value in row.items()} for row in reader]
     if not rows:
         raise ConsensusError("Canonical locus manifest is empty")
-    builds = {row["reference_build"] for row in rows.values()}
+    builds = {row["reference_build"] for row in rows}
     if len(builds) != 1:
         raise ConsensusError("Manifest must use one reference build")
-    return rows, next(iter(builds))
+    loci = {row["locus_id"]: row for row in exclude_shared_starts(rows)}
+    if not loci:
+        raise ConsensusError("Canonical manifest has no loci with a unique chromosome/start")
+    return loci, next(iter(builds))
 
 
 def vcf_locus_sort_key(locus: dict[str, str]) -> tuple[int, int, str, int, int, str]:

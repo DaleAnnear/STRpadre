@@ -7,6 +7,8 @@ import csv
 import sys
 from pathlib import Path
 
+from manifest_utils import exclude_shared_starts
+
 try:
     import pysam
 except ImportError:
@@ -22,6 +24,9 @@ def load(path: Path) -> list[dict[str, str]]:
     for row in rows:
         if row["coordinate_system"] != "0-based-half-open":
             raise ValueError("Only 0-based-half-open canonical manifests are supported")
+    rows = exclude_shared_starts(rows)
+    if not rows:
+        raise ValueError("Canonical manifest has no loci with a unique chromosome/start")
     return rows
 
 
